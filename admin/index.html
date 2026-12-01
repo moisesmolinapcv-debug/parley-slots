@@ -428,6 +428,10 @@
       gap: 24px;
     }
 
+    .banner-order-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; padding:8px 10px; border-radius:8px; background:#161b22; border:1px solid #30363d; font-size:12.5px; color:var(--text-muted); }
+    .banner-order-bar b { color:var(--accent-gold); font-size:14px; }
+    .banner-move-btn { font-size:12px; padding:6px 10px; background:#21262d; color:#fff; border:1px solid #30363d; }
+    .banner-move-btn:disabled { color:#484f58; cursor:not-allowed; }
     .banner-card {
       background: #0d1117;
       border: 1px solid var(--border-color);
@@ -896,7 +900,7 @@
           <div>
             <h1 class="page-title">🖼️ Carrusel de Banners Hero</h1>
             <p style="color:var(--text-muted); font-size:13px; margin-top:4px;">
-              Gestiona los banners horizontales del carrusel. Sube imágenes directo a Supabase Storage, configura hipervínculos y ordena por posición.
+              Gestiona los banners horizontales del carrusel. Sube imágenes directo a Supabase Storage, configura hipervínculos y define el orden con ⬆️ Subir / ⬇️ Bajar (el 1 se muestra primero).
             </p>
           </div>
           <button class="btn btn-gold" style="width:auto;" onclick="createNewBanner()">➕ Nuevo Banner</button>
@@ -1812,6 +1816,9 @@
       return '../BANNER/' + url;
     }
 
+    let cachedBanners = [];
+    let bannerMoveBusy = false;
+
     /** Carga todos los banners desde Supabase y renderiza las tarjetas */
     async function loadBanners() {
       loadWelcomeBannerAdmin();
@@ -1829,11 +1836,15 @@
           No hay banners configurados. Crea el primero con el botón "➕ Nuevo Banner".</div>`;
         return;
       }
-      container.innerHTML = data.map(b => renderBannerCard(b)).join('');
+      cachedBanners = data;
+      // Lugar en que se ve cada banner activo en la página (los inactivos no se muestran)
+      let shown = 0;
+      const shownAt = data.map(b => (b.is_active ? ++shown : null));
+      container.innerHTML = data.map((b, i) => renderBannerCard(b, i, data.length, shownAt[i])).join('');
     }
 
     /** Renderiza la tarjeta HTML completa de un banner */
-    function renderBannerCard(b) {
+    function renderBannerCard(b, idx = 0, total = 1, shownAt = null) {
       const resolvedUrl = resolveBannerUrl(b.image_url);
       const safeTitle = (b.title || '').replace(/"/g, '&quot;');
       const safeLink  = (b.link_url || '').replace(/"/g, '&quot;');
@@ -1856,7 +1867,7 @@
             <div style="position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.75);
                         border-radius:6px; padding:4px 10px; font-size:12px;
                         font-weight:700; color:var(--accent-gold);">
-              Posición #${b.position}
+              ${shownAt ? `Se muestra ${shownAt}.º` : 'No se muestra'}
             </div>
             <div style="position:absolute; top:8px; left:8px;">
               <span class="badge ${b.is_active ? 'badge-active' : 'badge-inactive'}">
@@ -1871,7 +1882,15 @@
           </div>
 
           <div class="banner-body">
-            <h4 style="margin-bottom:12px; color:var(--text-main); font-size:15px;">Banner #${b.position}</h4>
+            <!-- Orden en el carrusel -->
+            <div class="banner-order-bar">
+              <span>↕️ Orden <b>${idx + 1}</b> de ${total}</span>
+              <div style="display:flex; gap:6px;">
+                <button class="btn banner-move-btn" onclick="moveBanner(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Mostrar antes">⬆️ Subir</button>
+                <button class="btn banner-move-btn" onclick="moveBanner(${idx}, 1)" ${idx === total - 1 ? 'disabled' : ''} title="Mostrar después">⬇️ Bajar</button>
+              </div>
+            </div>
+            <h4 style="margin-bottom:12px; color:var(--text-main); font-size:15px;">${(b.title || 'Banner').replace(/</g, '&lt;')}</h4>
 
             <!-- Campo: Título / Alt Text -->
             <div class="form-group">
@@ -2077,7 +2096,10 @@
       if (error) {
         showToast('Error actualizando estado del banner: ' + error.message, 'error');
       } else {
-        showToast(`Banner #${position} ${isActive ? 'activado ✅' : 'desactivado ⭕'} en carrusel`, 'success');
+        showToast(`Banner ${isActive ? 'activado ✅' : 'desactivado ⭕'} en carrusel`, 'success');
+        const bi = cachedBanners.findIndex(x => x.position === position);
+        if (bi >= 0) cachedBanners[bi].is_active = isActive;
+        if (!bannersHaveUnsavedEdits()) { loadBanners(); return; }
         // Actualizar badge de estado en la tarjeta visualmente
         const card = document.getElementById(`banner-card-${position}`);
         if (card) {
@@ -2088,6 +2110,49 @@
           }
         }
       }
+    }
+
+    /** ¿Hay título o enlace escritos y no guardados en alguna tarjeta? */
+    function bannersHaveUnsavedEdits() {
+      return cachedBanners.some(b => {
+        const t = document.getElementById(`bannerTitle_${b.position}`);
+        const l = document.getElementById(`bannerLink_${b.position}`);
+        return (t && t.value.trim() !== (b.title || '')) || (l && l.value.trim() !== (b.link_url || ''));
+      });
+    }
+
+    /**
+     * Sube o baja un banner en el carrusel intercambiando su posición con el vecino.
+     * La página pública muestra los banners activos ordenados por posición.
+     * Se usa una posición temporal para no chocar si la columna es única.
+     */
+    async function moveBanner(index, direction) {
+      const j = index + direction;
+      if (bannerMoveBusy || j < 0 || j >= cachedBanners.length) return;
+      if (bannersHaveUnsavedEdits() &&
+          !confirm('Hay títulos o enlaces sin guardar en algún banner. Si cambias el orden ahora se perderán.\n\n¿Continuar de todas formas?')) return;
+
+      const a = cachedBanners[index], b = cachedBanners[j];
+      const posA = a.position, posB = b.position, temp = -Math.abs(a.id) - 100000;
+      bannerMoveBusy = true;
+      document.querySelectorAll('.banner-move-btn').forEach(x => x.disabled = true);
+      showToast('Cambiando el orden...', 'loading', 0);
+
+      const step = (id, position) => supabaseClient.from('banners').update({ position }).eq('id', id);
+      let err = (await step(a.id, temp)).error;
+      if (!err) err = (await step(b.id, posA)).error;
+      if (!err) err = (await step(a.id, posB)).error;
+
+      if (err) {
+        // intentar dejar todo como estaba
+        await step(b.id, posB);
+        await step(a.id, posA);
+        showToast('No se pudo cambiar el orden: ' + err.message, 'error', 6000);
+      } else {
+        showToast(`✅ "${a.title || 'Banner'}" ${direction < 0 ? 'subió' : 'bajó'} un lugar. Los usuarios lo ven al recargar.`, 'success');
+      }
+      bannerMoveBusy = false;
+      loadBanners();
     }
 
     /** Guarda título y link_url del banner en Supabase */
@@ -2103,7 +2168,9 @@
       if (error) {
         showToast('Error guardando banner: ' + error.message, 'error');
       } else {
-        showToast(`✅ Banner #${pos} guardado con hipervínculo`, 'success');
+        showToast(`✅ Banner guardado con hipervínculo`, 'success');
+        const bi = cachedBanners.findIndex(x => x.position === pos);
+        if (bi >= 0) { cachedBanners[bi].title = title; cachedBanners[bi].link_url = link_url; }
       }
     }
 
