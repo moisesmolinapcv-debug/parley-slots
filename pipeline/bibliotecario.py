@@ -82,7 +82,21 @@ THEME_KEYWORDS = {
     'T02_Mitologia': ['olympus', 'zeus', 'poseidon', 'ares', 'athena', 'thor', 'odin', 'valhalla', 'god', 'gods', 'titan', 'hercules', 'viking', 'loki', 'freya', 'ragnarok', 'mythology'],
     'T03_Azteca':    ['aztec', 'mayan', 'maya', 'inca', 'gonzo', 'temple', 'jungle'],
     'T04_Clasicos':  ['fruit', 'fruits', 'cherry', 'bar', 'seven', '777', 'joker', 'bells', 'diamond', 'classic'],
-    'T05_Navidad':   ['christmas', 'xmas', 'santa', 'reindeer', 'snowman', 'navidad', 'holiday'],
+    'T14_Navidad': [
+        # Inglés
+        'christmas', 'xmas', 'x-mas', 'giftmas', 'yuletide', 'yule',
+        'santa', 'claus', 'noel', 'rudolph', 'rudolf', 'krampus', 'scrooge', 'grinch', 'st nick', 'saint nick',
+        'merry', 'ho ho ho', 'hohoho', 'jingle', 'holly jolly',
+        'holiday season', 'holiday carol', 'holiday spirits', 'festive spins',
+        'reindeer', 'snowman', 'snowmen', 'sleigh', 'mistletoe', 'gingerbread', 'nutcracker',
+        'north pole', 'northpole', 'candy cane',
+        'snowing gifts', 'snow slingers', 'stay frosty', 'book of frosty', 'frosty fins', 'frosty reels',
+        'book of elves', '1 reel elves', 'super elves', '64 presents',
+        # Español (normalizado sin tildes)
+        'navidad', 'naviden', 'papa noel', 'nochebuena', 'villancico', 'trineo',
+        'muerdago', 'cascanueces', 'muneco de nieve', 'arbol de navidad', 'polo norte',
+        'reyes magos', 'pesebre', 'baston de caramelo', 'galleta de jengibre', 'felices fiestas'
+    ],
     'T06_Halloween': ['halloween', 'witch', 'pumpkin', 'ghost', 'zombie', 'vampire', 'monster', 'skull', 'dracula', 'spooky'],
     'T07_Animal':    ['wolf', 'eagle', 'buffalo', 'panda', 'tiger', 'lion', 'bear', 'panther', 'fox', 'elephant', 'rhino', 'gorilla', 'fish', 'shark', 'dragon', 'snake', 'frog', 'bull', 'horse'],
     'T08_Oriental':  ['china', 'chinese', 'japan', 'japanese', 'asia', 'lantern', 'panda', 'sakura', 'samurai', 'ninja', 'geisha', 'fortune'],
