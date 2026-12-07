@@ -2942,7 +2942,7 @@
           }
         }
       }
-      return { count: matched.length, sample: matched.slice(0, 60) };
+      return { count: matched.length, sample: matched.slice(0, 60), allIds: [...new Set(matched.map(s => String(s.id)).filter(Boolean))] };
     }
 
     async function loadThemesAdmin() {
@@ -3008,12 +3008,17 @@
               </div>
             </div>
 
-            <div style="display:flex; gap:8px;">
-              <button class="btn btn-gold" style="flex:1; font-size:12px; padding:8px 12px;" onclick="openThemeModal('${escThemeHtml(t.id)}')">
-                ✏️ Editar Glosario (${kws.length})
-              </button>
-              <button class="btn" style="background:rgba(218,54,51,0.15); color:var(--danger); border:1px solid rgba(218,54,51,0.4); padding:8px 12px; font-size:12px;" onclick="deleteCustomTheme('${escThemeHtml(t.id)}')" title="Eliminar temática">
-                🗑️
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-gold" style="flex:1; font-size:12px; padding:8px 12px;" onclick="openThemeModal('${escThemeHtml(t.id)}')">
+                  ✏️ Editar Glosario (${kws.length})
+                </button>
+                <button class="btn" style="background:rgba(218,54,51,0.15); color:var(--danger); border:1px solid rgba(218,54,51,0.4); padding:8px 12px; font-size:12px;" onclick="deleteCustomTheme('${escThemeHtml(t.id)}')" title="Eliminar temática">
+                  🗑️
+                </button>
+              </div>
+              <button class="btn" style="width:100%; font-size:12px; padding:7px 12px; background:#21262d; color:#fff; border:1px solid #30363d;" onclick="cloneThemeToSpecial('${escThemeHtml(t.id)}')">
+                🏷️ Clonar a Especiales (${matchInfo.count} slots)
               </button>
             </div>
           </div>
@@ -3168,6 +3173,71 @@
         } catch (e) {}
         showToast('✅ Temáticas guardadas y publicadas', 'success');
         loadThemesAdmin();
+      }
+    }
+
+    async function cloneThemeToSpecial(themeId) {
+      await ensureCatalogForThemes();
+      const t = cachedCustomThemes.find(x => x.id === themeId);
+      if (!t) return;
+      const kws = Array.isArray(t.keywords) ? t.keywords : [];
+      const matchInfo = countMatchesForKeywords(kws);
+      if (!matchInfo.allIds || matchInfo.allIds.length === 0) {
+        showToast('Esta temática no tiene slots detectados para clonar', 'error');
+        return;
+      }
+
+      const defaultName = themeId === 'T14_Navidad' ? 'Felices Fiestas' : (t.label || themeId).replace(/^[^\w\s]+\s*/, '').trim();
+      const colName = prompt(`Nombre de la nueva colección en "Especiales" (${matchInfo.allIds.length} slots):`, defaultName);
+      if (!colName || !colName.trim()) return;
+
+      const cleanName = colName.trim();
+      const colId = normalizeThemeText(cleanName).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || ('Esp_' + Date.now());
+      const iconMatch = String(t.label || '').match(/^(\S+)\s/);
+      const icon = iconMatch ? iconMatch[1] : '🎄';
+
+      showToast('Clonando lista a Especiales...', 'loading', 1500);
+      const { data } = await supabaseClient.from('site_config').select('value').eq('key', 'special_collections').maybeSingle();
+      let currentSpecials = [];
+      if (data && data.value) {
+        try {
+          currentSpecials = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+          if (!Array.isArray(currentSpecials)) currentSpecials = [];
+        } catch (e) { currentSpecials = []; }
+      }
+
+      const newCol = {
+        id: colId,
+        name: cleanName,
+        icon: icon,
+        is_active: true,
+        start_date: '',
+        end_date: '',
+        slot_ids: matchInfo.allIds
+      };
+
+      const existingIdx = currentSpecials.findIndex(c => c.id === colId || (c.name || '').toLowerCase() === cleanName.toLowerCase());
+      if (existingIdx >= 0) {
+        currentSpecials[existingIdx] = { ...currentSpecials[existingIdx], ...newCol };
+      } else {
+        currentSpecials.push(newCol);
+      }
+
+      const { error } = await supabaseClient.from('site_config').upsert({
+        key: 'special_collections',
+        value: JSON.stringify(currentSpecials),
+        description: 'Colecciones especiales y tags configurados manualmente'
+      }, { onConflict: 'key' });
+
+      if (error) {
+        showToast('Error al clonar a Especiales: ' + error.message, 'error');
+      } else {
+        cachedSpecials = currentSpecials;
+        try {
+          localStorage.removeItem('parley_live_overrides_cache_v5');
+          sessionStorage.removeItem('parley_live_overrides_cache_v5');
+        } catch (e) {}
+        showToast(`✅ "${cleanName}" creada en Especiales con ${matchInfo.allIds.length} slots`, 'success');
       }
     }
 
