@@ -640,6 +640,9 @@
         <li class="menu-item" onclick="switchTab('specials', this)">
           <span>🏷️</span> <span>Especiales</span>
         </li>
+        <li class="menu-item" onclick="switchTab('themes', this)">
+          <span>🎨</span> <span>Temáticas</span>
+        </li>
         <li class="menu-item" onclick="switchTab('seasons', this)">
           <span>🎭</span> <span>Modos visuales</span>
         </li>
@@ -928,6 +931,23 @@
         </div>
       </section>
 
+      <!-- TAB: TEMÁTICAS DINÁMICAS -->
+      <section id="tab-themes" class="tab-content">
+        <div class="page-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h1 class="page-title">🎨 Gestión de Temáticas Dinámicas</h1>
+            <p style="color:var(--text-muted); font-size:13px; margin-top:4px;">
+              Crea o edita temáticas basadas en glosarios de palabras clave (inglés/español). Se publican al instante en el portal sin tocar código.
+            </p>
+          </div>
+          <button class="btn btn-gold" style="width:auto;" onclick="openThemeModal(null)">➕ Nueva Temática</button>
+        </div>
+
+        <div id="themesContainer" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
+          <div style="color:var(--text-muted);">Cargando temáticas...</div>
+        </div>
+      </section>
+
       <!-- TAB 5: CONFIGURACIÓN -->
       <section id="tab-config" class="tab-content">
         <div class="page-header">
@@ -1139,6 +1159,8 @@
         loadFeaturedSlotsAdmin();
       } else if (tabId === 'specials') {
         loadSpecialsAdmin();
+      } else if (tabId === 'themes') {
+        loadThemesAdmin();
       } else if (tabId === 'seasons') {
         loadSeasonsAdmin();
       }
@@ -2837,6 +2859,316 @@
       await saveSpecialsToDb();
       const modal = document.getElementById('specialPickerModal');
       if (modal) modal.remove();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  MÓDULO TEMÁTICAS DINÁMICAS (site_config.custom_themes)
+    // ═══════════════════════════════════════════════════════════════════
+    let cachedCustomThemes = [];
+    let cachedCatalogForThemes = null;
+
+    const DEFAULT_NAVIDAD_KEYWORDS = [
+      'christmas', 'xmas', 'x-mas', 'giftmas', 'yuletide', 'yule',
+      'santa', 'claus', 'noel', 'rudolph', 'rudolf', 'krampus', 'scrooge', 'grinch', 'st nick', 'saint nick',
+      'merry', 'ho ho ho', 'hohoho', 'jingle', 'holly jolly',
+      'holiday season', 'holiday carol', 'holiday spirits', 'festive spins',
+      'reindeer', 'snowman', 'snowmen', 'sleigh', 'mistletoe', 'gingerbread', 'nutcracker',
+      'north pole', 'northpole', 'candy cane',
+      'snowing gifts', 'snow slingers', 'stay frosty', 'book of frosty', 'frosty fins', 'frosty reels',
+      'book of elves', '1 reel elves', 'super elves', '64 presents',
+      'navidad', 'naviden', 'papa noel', 'nochebuena', 'villancico', 'trineo',
+      'muerdago', 'cascanueces', 'muneco de nieve', 'arbol de navidad', 'polo norte',
+      'reyes magos', 'pesebre', 'baston de caramelo', 'galleta de jengibre', 'felices fiestas'
+    ];
+
+    function normalizeThemeText(s) {
+      return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function escThemeHtml(s) {
+      return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    }
+
+    async function ensureCatalogForThemes() {
+      if (Array.isArray(cachedCatalogForThemes) && cachedCatalogForThemes.length > 0) {
+        return cachedCatalogForThemes;
+      }
+      try {
+        const res = await fetch('../data/slots.json', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            cachedCatalogForThemes = data.map(s => ({
+              id: s.external_id || s.id || '',
+              name: s.name || '',
+              provider: s.provider_display || s.provider || '',
+              _search: normalizeThemeText((s.name || '') + ' ' + (s.raw_game_url || '') + ' ' + (s.game_url || ''))
+            }));
+            return cachedCatalogForThemes;
+          }
+        }
+      } catch (e) {}
+
+      // Fallback a Supabase si ../data/slots.json no está disponible
+      const { data: sbSlots } = await supabaseClient
+        .from('slots')
+        .select('external_id, name, provider_display, raw_game_url')
+        .eq('is_active', true)
+        .limit(2000);
+
+      cachedCatalogForThemes = (sbSlots || []).map(s => ({
+        id: s.external_id || '',
+        name: s.name || '',
+        provider: s.provider_display || '',
+        _search: normalizeThemeText((s.name || '') + ' ' + (s.raw_game_url || ''))
+      }));
+      return cachedCatalogForThemes;
+    }
+
+    function countMatchesForKeywords(keywords) {
+      if (!Array.isArray(cachedCatalogForThemes) || !Array.isArray(keywords) || keywords.length === 0) {
+        return { count: 0, sample: [] };
+      }
+      const normKws = keywords.map(k => normalizeThemeText(k.trim())).filter(Boolean);
+      if (normKws.length === 0) return { count: 0, sample: [] };
+
+      const matched = [];
+      for (let i = 0; i < cachedCatalogForThemes.length; i++) {
+        const s = cachedCatalogForThemes[i];
+        for (let j = 0; j < normKws.length; j++) {
+          if (s._search.includes(normKws[j])) {
+            matched.push(s);
+            break;
+          }
+        }
+      }
+      return { count: matched.length, sample: matched.slice(0, 60) };
+    }
+
+    async function loadThemesAdmin() {
+      const container = document.getElementById('themesContainer');
+      if (!container) return;
+
+      const [{ data, error }] = await Promise.all([
+        supabaseClient.from('site_config').select('value').eq('key', 'custom_themes').maybeSingle(),
+        ensureCatalogForThemes()
+      ]);
+
+      if (error || !data || !data.value) {
+        cachedCustomThemes = [
+          {
+            id: 'T14_Navidad',
+            label: '🎄 Navidad',
+            keywords: [...DEFAULT_NAVIDAD_KEYWORDS],
+            is_active: true
+          }
+        ];
+      } else {
+        try {
+          cachedCustomThemes = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+          if (!Array.isArray(cachedCustomThemes)) cachedCustomThemes = [];
+        } catch (e) {
+          cachedCustomThemes = [];
+        }
+      }
+
+      if (cachedCustomThemes.length === 0) {
+        container.innerHTML = '<div style="color:var(--text-muted); padding:20px;">No hay temáticas dinámicas configuradas. Pulsa "➕ Nueva Temática" para crear la primera.</div>';
+        return;
+      }
+
+      container.innerHTML = cachedCustomThemes.map(t => {
+        const isActive = t.is_active !== false;
+        const kws = Array.isArray(t.keywords) ? t.keywords : [];
+        const matchInfo = countMatchesForKeywords(kws);
+        const previewTags = kws.slice(0, 8).map(k => `<span style="background:#090c10; border:1px solid #30363d; color:#c9d1d9; padding:2px 7px; border-radius:4px; font-size:11px;">${escThemeHtml(k)}</span>`).join(' ');
+        const moreKws = kws.length > 8 ? `<span style="color:var(--text-muted); font-size:11px;">+${kws.length - 8} más</span>` : '';
+
+        return `
+          <div class="card-panel" style="border:1px solid #30363d; background:#131722; border-radius:14px; padding:20px; display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px;">
+                <div>
+                  <h3 style="color:#fff; font-size:18px; font-weight:700; margin-bottom:4px;">${escThemeHtml(t.label)}</h3>
+                  <p style="color:var(--text-muted); font-size:12px;">ID: <code>${escThemeHtml(t.id)}</code></p>
+                </div>
+                <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; background:#090c10; padding:4px 10px; border-radius:20px; border:1px solid #30363d;">
+                  <span style="font-size:11px; font-weight:700; color:${isActive ? '#3fb950' : 'var(--text-muted)'};">${isActive ? 'ON' : 'OFF'}</span>
+                  <input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleThemeActive('${escThemeHtml(t.id)}')" style="cursor:pointer; accent-color:#3fb950; transform:scale(1.15);">
+                </label>
+              </div>
+
+              <div style="background:#090c10; border:1px solid #21262d; border-radius:8px; padding:10px 12px; margin-bottom:12px; display:flex; justify-content:space-between; font-size:12px;">
+                <span style="color:var(--text-muted);">🎯 Slots detectados:</span>
+                <strong style="color:var(--accent-gold);">${matchInfo.count} slots</strong>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:16px;">
+                ${previewTags} ${moreKws}
+              </div>
+            </div>
+
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-gold" style="flex:1; font-size:12px; padding:8px 12px;" onclick="openThemeModal('${escThemeHtml(t.id)}')">
+                ✏️ Editar Glosario (${kws.length})
+              </button>
+              <button class="btn" style="background:rgba(218,54,51,0.15); color:var(--danger); border:1px solid rgba(218,54,51,0.4); padding:8px 12px; font-size:12px;" onclick="deleteCustomTheme('${escThemeHtml(t.id)}')" title="Eliminar temática">
+                🗑️
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function openThemeModal(themeId = null) {
+      await ensureCatalogForThemes();
+      const isEdit = Boolean(themeId);
+      const item = isEdit ? cachedCustomThemes.find(t => t.id === themeId) : null;
+      const kwsText = item && Array.isArray(item.keywords) ? item.keywords.join(', ') : '';
+
+      const modalHtml = `
+        <div id="themeEditModal" style="position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:99999; display:flex; align-items:center; justify-content:center; padding:20px;">
+          <div style="background:#131722; border:1.5px solid var(--accent-gold); border-radius:16px; width:100%; max-width:680px; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 20px 60px rgba(0,0,0,0.9);">
+            <div style="padding:18px 22px; border-bottom:1px solid #30363d; display:flex; justify-content:space-between; align-items:center;">
+              <h3 style="color:#fdd835; font-size:18px;">${isEdit ? '✏️ Editar Temática' : '➕ Nueva Temática'}</h3>
+              <button onclick="document.getElementById('themeEditModal').remove()" style="background:none; border:none; color:#fff; font-size:22px; cursor:pointer;">✕</button>
+            </div>
+
+            <div style="padding:20px 22px; overflow-y:auto; display:flex; flex-direction:column; gap:14px;">
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                <div>
+                  <label style="display:block; font-size:12px; color:var(--text-muted); margin-bottom:6px;">Nombre con Emoji (visible en el filtro)</label>
+                  <input type="text" id="themeLabelInput" value="${escThemeHtml(item ? item.label : '')}" placeholder="Ej: 🎄 Navidad" style="width:100%; background:#090c10; border:1px solid #30363d; border-radius:8px; padding:10px 12px; color:#fff; font-size:14px;">
+                </div>
+                <div>
+                  <label style="display:block; font-size:12px; color:var(--text-muted); margin-bottom:6px;">ID interno (sin espacios)</label>
+                  <input type="text" id="themeIdInput" value="${escThemeHtml(item ? item.id : '')}" ${isEdit ? 'readonly style="width:100%; background:#090c10; border:1px solid #21262d; border-radius:8px; padding:10px 12px; color:#8b949e; font-size:14px;"' : 'placeholder="Ej: T15_Pascua (opcional)" style="width:100%; background:#090c10; border:1px solid #30363d; border-radius:8px; padding:10px 12px; color:#fff; font-size:14px;"'}>
+                </div>
+              </div>
+
+              <div>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:#fff;">
+                  <input type="checkbox" id="themeActiveInput" ${(!item || item.is_active !== false) ? 'checked' : ''} style="accent-color:#3fb950; transform:scale(1.15);">
+                  Temática activa en el catálogo público
+                </label>
+              </div>
+
+              <div>
+                <label style="display:block; font-size:12px; color:var(--text-muted); margin-bottom:6px;">Glosario de palabras clave (inglés y español, separadas por coma)</label>
+                <textarea id="themeKeywordsInput" rows="4" placeholder="christmas, xmas, navidad, santa, noel, reno..." oninput="previewThemeKeywords()" style="width:100%; background:#090c10; border:1px solid #30363d; border-radius:8px; padding:10px 12px; color:#fff; font-size:13px; font-family:inherit; resize:vertical;">${escThemeHtml(kwsText)}</textarea>
+              </div>
+
+              <div style="background:#090c10; border:1px solid #21262d; border-radius:10px; padding:12px 14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <span style="font-size:12px; font-weight:700; color:var(--accent-gold);">🔍 Previsualización en vivo</span>
+                  <span id="themePreviewCount" style="font-size:12px; color:#fff; font-weight:700;">0 slots coinciden</span>
+                </div>
+                <div id="themePreviewList" style="max-height:160px; overflow-y:auto; display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--text-muted);"></div>
+              </div>
+            </div>
+
+            <div style="padding:16px 22px; border-top:1px solid #30363d; display:flex; justify-content:flex-end; gap:10px; background:#0d1117; border-radius:0 0 16px 16px;">
+              <button class="btn" style="background:#21262d; color:#fff;" onclick="document.getElementById('themeEditModal').remove()">Cancelar</button>
+              <button class="btn btn-gold" onclick="saveThemeFromModal(${isEdit})">💾 Guardar y Publicar</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const existing = document.getElementById('themeEditModal');
+      if (existing) existing.remove();
+      document.body.insertAdjacentHTML('beforeend', modalHtml);
+      previewThemeKeywords();
+    }
+
+    function previewThemeKeywords() {
+      const raw = (document.getElementById('themeKeywordsInput')?.value || '');
+      const kws = raw.split(/[\n,]+/).map(k => k.trim()).filter(Boolean);
+      const { count, sample } = countMatchesForKeywords(kws);
+
+      const countEl = document.getElementById('themePreviewCount');
+      const listEl = document.getElementById('themePreviewList');
+      if (countEl) countEl.textContent = `${count} slots coinciden`;
+      if (listEl) {
+        if (sample.length === 0) {
+          listEl.innerHTML = '<div style="color:var(--text-muted);">Escribe palabras clave arriba para ver los slots que coinciden.</div>';
+        } else {
+          listEl.innerHTML = sample.map(s =>
+            `<div style="display:flex; justify-content:space-between; padding:3px 6px; border-bottom:1px solid rgba(255,255,255,0.04);">
+              <span style="color:#f0f3f8;">${escThemeHtml(s.name)}</span>
+              <span style="color:var(--text-muted);">${escThemeHtml(s.provider)}</span>
+            </div>`
+          ).join('') + (count > sample.length ? `<div style="padding-top:6px; color:var(--accent-gold);">... y ${count - sample.length} slots más</div>` : '');
+        }
+      }
+    }
+
+    async function saveThemeFromModal(isEdit) {
+      const label = (document.getElementById('themeLabelInput')?.value || '').trim();
+      let id = (document.getElementById('themeIdInput')?.value || '').trim();
+      const isActive = Boolean(document.getElementById('themeActiveInput')?.checked);
+      const rawKws = (document.getElementById('themeKeywordsInput')?.value || '');
+      const keywords = [...new Set(rawKws.split(/[\n,]+/).map(k => normalizeThemeText(k.trim())).filter(Boolean))];
+
+      if (!label) {
+        showToast('Ingresa un nombre para la temática', 'error');
+        return;
+      }
+      if (!id) {
+        const cleanSlug = normalizeThemeText(label).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        id = 'T_' + (cleanSlug || Date.now());
+      }
+
+      if (isEdit) {
+        const idx = cachedCustomThemes.findIndex(t => t.id === id);
+        if (idx >= 0) {
+          cachedCustomThemes[idx] = { id, label, keywords, is_active: isActive };
+        }
+      } else {
+        if (cachedCustomThemes.some(t => t.id === id)) {
+          showToast('Ya existe una temática con ese ID', 'error');
+          return;
+        }
+        cachedCustomThemes.unshift({ id, label, keywords, is_active: isActive });
+      }
+
+      const modal = document.getElementById('themeEditModal');
+      if (modal) modal.remove();
+      await saveThemesToDb();
+    }
+
+    async function toggleThemeActive(themeId) {
+      const t = cachedCustomThemes.find(x => x.id === themeId);
+      if (!t) return;
+      t.is_active = t.is_active === false ? true : false;
+      await saveThemesToDb();
+    }
+
+    function deleteCustomTheme(themeId) {
+      if (!confirm(`¿Eliminar la temática dinámica "${themeId}"?`)) return;
+      cachedCustomThemes = cachedCustomThemes.filter(t => t.id !== themeId);
+      saveThemesToDb();
+    }
+
+    async function saveThemesToDb() {
+      showToast('Guardando temáticas en Supabase...', 'loading', 1500);
+      const { error } = await supabaseClient.from('site_config').upsert({
+        key: 'custom_themes',
+        value: JSON.stringify(cachedCustomThemes),
+        description: 'Temáticas dinámicas basadas en glosarios de palabras clave'
+      }, { onConflict: 'key' });
+
+      if (error) {
+        showToast('Error guardando temáticas: ' + error.message, 'error');
+      } else {
+        try {
+          localStorage.removeItem('parley_live_overrides_cache_v5');
+          sessionStorage.removeItem('parley_live_overrides_cache_v5');
+        } catch (e) {}
+        showToast('✅ Temáticas guardadas y publicadas', 'success');
+        loadThemesAdmin();
+      }
     }
 
     // ═══════════════════════════════════════════════════════════════════

@@ -2955,7 +2955,7 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
   const PROV_NAMES={pragmaticplay:'Pragmatic Play',wazdan:'Wazdan',betsoft:'Betsoft','boominggames':'Booming Games','booming games':'Booming Games',spinomenal:'Spinomenal',caletagaming:'Caleta Gaming',caleta:'Caleta Gaming',netent:'NetEnt',playngo:"Play'n GO","play'n go":"Play'n GO",nolimit:'Nolimit City',nolimitcity:'Nolimit City','nolimit city':'Nolimit City',redtiger:'Red Tiger','red tiger':'Red Tiger',evolution:'Evolution',hacksaw:'Hacksaw Gaming','hacksaw gaming':'Hacksaw Gaming',relax:'Relax Gaming','push gaming':'Push Gaming',pushgaming:'Push Gaming',elk:'ELK Studios',yggdrasil:'Yggdrasil',thunderkick:'Thunderkick',isoftbet:'iSoftBet',quickspin:'Quickspin',btg:'Big Time Gaming','bigtimegaming':'Big Time Gaming','big time gaming':'Big Time Gaming','ka gaming':'KA Gaming',kagaming:'KA Gaming',playtech:'Playtech',evoplay:'Evoplay',habanero:'Habanero','tada gaming':'TaDa Gaming',tadagaming:'TaDa Gaming',spinoro:'Spinoro',endorphina:'Endorphina','red rake gaming':'Red Rake Gaming','ruby play':'Ruby Play',rubyplay:'Ruby Play',skywind:'Skywind','7777 gaming':'7777 Gaming','triple cherry':'Triple Cherry',playson:'Playson','mascot gaming':'Mascot Gaming',novomatic:'Novomatic',popok:'PopOk Gaming',belatra:'Belatra',mancala:'Mancala Gaming','gaming corps':'Gaming Corps','3 oaks gaming':'3 Oaks Gaming','felix gaming':'Felix Gaming',gamzix:'Gamzix',galaxsys:'Galaxsys',turbogames:'TurboGames','vibra gaming':'Vibra Gaming',gmw:'GMW',kalamba:'Kalamba Games','kalamba games':'Kalamba Games',spribe:'Spribe',aviatrix:'Aviatrix'};
 
   /* Catálogo oficial de 14 temáticas — IDs deben coincidir exactamente con slots.json */
-  const THEME_RULES=[
+  const DEFAULT_THEME_RULES=[
     {id:null,          label:'★ Todas las Temáticas'},
     {id:'T14_Navidad', label:'🎄 Navidad'},
     {id:'T01_Animales',label:'🐾 Animales y Naturaleza'},
@@ -2972,6 +2972,7 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
     {id:'T12_Anime_Pop',label:'🎌 Anime y Pop Culture'},
     {id:'T13_Comida',  label:'🍬 Comida y Dulces'},
   ];
+  let THEME_RULES = DEFAULT_THEME_RULES.map(t => ({...t}));
 
   const SORT_FNS={
     popular: (a,b) => (b._totalClicks || 0) - (a._totalClicks || 0) || a._nameLower.localeCompare(b._nameLower, 'es'),
@@ -3019,8 +3020,8 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
 
   let liveFeaturedSlotsOrder = null;
 
-  /* ── Motor de Clasificación Instantáneo en Tiempo Real (12 Tipos y 14 Temáticas) ── */
-  const THEME_KEYWORDS = {
+  /* ── Motor de Clasificación Instantáneo en Tiempo Real (12 Tipos y 14+ Temáticas) ── */
+  const DEFAULT_THEME_KEYWORDS = {
     'T14_Navidad': [
       /* Inglés */
       'christmas', 'xmas', 'x-mas', 'giftmas', 'yuletide', 'yule',
@@ -3050,6 +3051,58 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
     'T12_Anime_Pop': ['anime', 'manga', 'kawaii', 'tokyo', 'cyber', 'cyberpunk', 'retro', 'arcade', 'disco', 'rock', 'music', 'musica', 'band', 'banda', 'neon', 'pop', 'superhero', 'superheroe', 'comic', 'cinema', 'cine', 'movie', 'pelicula', 'superstar', 'synth', 'robot', 'future', 'futuro', 'club', 'dj', 'kpop', 'otaku', 'cosplay'],
     'T13_Comida': ['candy', 'caramelo', 'sweet', 'dulce', 'sugar', 'azucar', 'cake', 'pastel', 'cookie', 'galleta', 'donut', 'dona', 'chocolate', 'fruit', 'fruta', 'bakery', 'panaderia', 'pizza', 'taco', 'burger', 'hamburguesa', 'chef', 'sushi', 'beer', 'cerveza', 'coffee', 'cafe', 'tea', 'te', 'cocktail', 'coctel', 'delight', 'delicia', 'honey', 'miel', 'jam', 'mermelada', 'bonanza', 'yummy', 'delicious', 'delicioso', 'treat', 'ice cream', 'helado']
   };
+  let THEME_KEYWORDS = Object.fromEntries(Object.entries(DEFAULT_THEME_KEYWORDS).map(([k, v]) => [k, [...v]]));
+
+  function applyCustomThemes(rawCustomThemes) {
+    try {
+      const list = typeof rawCustomThemes === 'string' ? JSON.parse(rawCustomThemes) : rawCustomThemes;
+      if (!Array.isArray(list)) return;
+
+      THEME_RULES = DEFAULT_THEME_RULES.map(t => ({...t}));
+      THEME_KEYWORDS = Object.fromEntries(Object.entries(DEFAULT_THEME_KEYWORDS).map(([k, v]) => [k, [...v]]));
+
+      const customActive = [];
+      list.forEach(item => {
+        if (!item || !item.id) return;
+        const id = String(item.id).trim();
+        if (!id) return;
+        if (item.is_active === false) {
+          THEME_RULES = THEME_RULES.filter(t => t.id !== id);
+          delete THEME_KEYWORDS[id];
+          return;
+        }
+        const label = String(item.label || id).trim();
+        const kws = Array.isArray(item.keywords)
+          ? item.keywords.map(k => normalize(String(k).trim())).filter(Boolean)
+          : [];
+        if (kws.length > 0) THEME_KEYWORDS[id] = kws;
+
+        const existing = THEME_RULES.find(t => t.id === id);
+        if (existing) {
+          existing.label = label;
+        } else {
+          customActive.push({ id, label });
+        }
+      });
+
+      if (customActive.length > 0) {
+        const rootIdx = THEME_RULES.findIndex(t => t.id === null);
+        THEME_RULES.splice(rootIdx >= 0 ? rootIdx + 1 : 0, 0, ...customActive);
+      }
+
+      if (Array.isArray(allSlots) && allSlots.length > 0) {
+        allSlots.forEach(s => {
+          const cls = classifySlot(s);
+          s.themes = (s._rawThemes && s._rawThemes.length > 0) ? [...s._rawThemes] : cls.themes;
+          s._theme = s.themes[0] || null;
+        });
+        if (typeof renderTemaDropdown === 'function') renderTemaDropdown();
+        if (typeof applyFilters === 'function') applyFilters();
+      } else if (typeof renderTemaDropdown === 'function' && $('ddTematica')) {
+        renderTemaDropdown();
+      }
+    } catch (e) {}
+  }
 
   function classifySlot(s) {
     const text = normalize((s.name || '') + ' ' + (s.raw_game_url || '') + ' ' + (s.game_url || ''));
@@ -3408,6 +3461,10 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
       } catch(e) {}
     }
 
+    if (configMap.custom_themes) {
+      applyCustomThemes(configMap.custom_themes);
+    }
+
     if (configMap.maintenance_mode === 'true') {
       const hero = document.getElementById('heroCarousel');
       if (hero && !document.getElementById('maintenanceBanner')) {
@@ -3587,7 +3644,10 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
         s._createdTs       = (s.created_at ? new Date(s.created_at).getTime() : 0);
         const cls          = classifySlot(s);
         s.game_type_id     = s.game_type_id || cls.game_type_id;
-        s.themes           = (s.themes && s.themes.length > 0) ? s.themes : cls.themes;
+        if (s._rawThemes === undefined) {
+          s._rawThemes     = (Array.isArray(s.themes) && s.themes.length > 0) ? [...s.themes] : null;
+        }
+        s.themes           = (s._rawThemes && s._rawThemes.length > 0) ? [...s._rawThemes] : cls.themes;
         s._theme           = s.themes[0] || null;
         s._gameType        = (s.game_types&&s.game_types.length>0) ? s.game_types[0] : ((s.raw_game_url||s.game_url||'').split(',')[0]||'Video Slots');
         s._tags            = s.special_tags || (s.raw_game_url||s.game_url||'').split(',').slice(1).map(p=>p.trim());
