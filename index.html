@@ -1637,16 +1637,28 @@ body.is-fast-scrolling .card {
 }
 
 .tm-card-icon {
-  width: 46px;
-  height: 46px;
+  width: 50px;
+  height: 50px;
+  padding: 0 4px;
   border-radius: 13px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 1.5rem;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
   background: rgba(253, 216, 53, 0.1);
   border: 1px solid rgba(253, 216, 53, 0.28);
+}
+.tm-card-icon.is-multi {
+  font-size: 1.02rem;
+  letter-spacing: -2px;
+}
+.tm-card-icon.is-dense {
+  font-size: 0.84rem;
+  letter-spacing: -2.5px;
 }
 [data-theme="light"] .tm-card-icon {
   background: rgba(0, 56, 168, 0.07);
@@ -6415,12 +6427,15 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
         const isSelected = activeTags.has(col.id) || activeTags.has(col.name);
         const slotCount = getTournamentSlotCount(col);
         const endLabel = formatTournamentEnd(col.end_date);
-        const iconHtml = escapeTmHtml(col.icon || '🏆');
+        const rawIcon = String(col.icon || '🏆').trim() || '🏆';
+        const glyphCount = [...rawIcon.replace(/[\u200D\uFE0E\uFE0F]/g, '')].length;
+        const iconSizeCls = glyphCount >= 3 ? ' is-dense' : (glyphCount === 2 ? ' is-multi' : '');
+        const iconHtml = escapeTmHtml(rawIcon);
         const nameHtml = escapeTmHtml(col.name || col.id);
 
         return `
           <button type="button" class="tm-card${isSelected ? ' is-selected' : ''}" data-tm-idx="${idx}">
-            <span class="tm-card-icon" aria-hidden="true">${iconHtml}</span>
+            <span class="tm-card-icon${iconSizeCls}" aria-hidden="true">${iconHtml}</span>
             <span class="tm-card-info">
               <span class="tm-card-top">
                 <span class="tm-card-name">${nameHtml}</span>
