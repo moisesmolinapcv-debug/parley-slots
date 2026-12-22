@@ -1462,63 +1462,366 @@ body.is-fast-scrolling .card {
 .fab-tournament.fab-inactive:hover { transform: none; }
 .fab-tournament.fab-inactive:active { transform: none; }
 
-/* Panel contextual anclado al FAB de Torneos */
-#tournamentPanel {
+/* Modal / Bottom-sheet Minicatálogo de Torneos Activos */
+#tournamentModalBackdrop {
   position: fixed;
-  bottom: 196px;
-  right: 18px;
-  z-index: 1100;
-  background: linear-gradient(135deg, #0d1b3e 0%, #0a1428 100%);
-  border: 1.5px solid rgba(47, 116, 255, 0.55);
-  border-radius: 14px;
-  padding: 16px 18px 14px;
-  min-width: 210px;
-  max-width: 260px;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.7), 0 0 20px rgba(47,116,255,0.2);
-  animation: fadeInPanel 0.22s ease;
-  color: #e8ecf5;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 8, 22, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  opacity: 0;
+  transition: opacity 0.22s ease;
 }
-#tournamentPanel .tp-icon { font-size: 2rem; display: block; text-align: center; margin-bottom: 6px; }
-#tournamentPanel .tp-title {
+#tournamentModalBackdrop.open { opacity: 1; }
+[data-theme="light"] #tournamentModalBackdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+#tournamentModal {
+  width: 100%;
+  max-width: 440px;
+  max-height: min(82vh, 620px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(165deg, rgba(16, 29, 64, 0.98) 0%, rgba(8, 15, 34, 0.99) 100%);
+  border: 1.5px solid rgba(79, 140, 255, 0.42);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), 0 0 36px rgba(47, 116, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #edf2ff;
+  transform: translateY(14px) scale(0.97);
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#tournamentModalBackdrop.open #tournamentModal {
+  transform: translateY(0) scale(1);
+}
+[data-theme="light"] #tournamentModal {
+  background: linear-gradient(165deg, #ffffff 0%, #f4f7fc 100%);
+  border-color: rgba(0, 56, 168, 0.22);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(0, 56, 168, 0.08);
+  color: #0f172a;
+}
+
+.tm-handle {
+  display: none;
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 10px auto 2px;
+  flex-shrink: 0;
+}
+[data-theme="light"] .tm-handle { background: rgba(15, 23, 42, 0.18); }
+
+.tm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+[data-theme="light"] .tm-header { border-bottom-color: rgba(15, 23, 42, 0.08); }
+
+.tm-heading-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tm-header-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+  background: linear-gradient(145deg, rgba(47, 116, 255, 0.28), rgba(253, 216, 53, 0.16));
+  border: 1px solid rgba(253, 216, 53, 0.35);
+  box-shadow: 0 4px 14px rgba(47, 116, 255, 0.22);
+}
+.tm-title {
+  margin: 0;
+  font-family: 'Cinzel', 'Space Grotesk', serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #fdd835;
+  line-height: 1.2;
+}
+[data-theme="light"] .tm-title { color: #0038a8; }
+.tm-subtitle {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: rgba(203, 217, 245, 0.78);
+  line-height: 1.35;
+}
+[data-theme="light"] .tm-subtitle { color: #475569; }
+
+.tm-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+.tm-close-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.tm-close-btn:active { transform: scale(0.92); }
+[data-theme="light"] .tm-close-btn {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #475569;
+}
+[data-theme="light"] .tm-close-btn:hover { background: rgba(15, 23, 42, 0.12); color: #0f172a; }
+
+.tm-body {
+  padding: 14px 18px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overscroll-behavior: contain;
+}
+
+.tm-card {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 14px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.055) 0%, rgba(47, 116, 255, 0.08) 100%);
+  border: 1.5px solid rgba(127, 168, 255, 0.24);
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.tm-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(253, 216, 53, 0.72);
+  background: linear-gradient(135deg, rgba(47, 116, 255, 0.18) 0%, rgba(253, 216, 53, 0.08) 100%);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 18px rgba(47, 116, 255, 0.18);
+}
+.tm-card:active { transform: scale(0.985); }
+.tm-card.is-selected {
+  border-color: #fdd835;
+  background: linear-gradient(135deg, rgba(253, 216, 53, 0.16) 0%, rgba(47, 116, 255, 0.14) 100%);
+  box-shadow: 0 0 0 1px rgba(253, 216, 53, 0.35), 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+[data-theme="light"] .tm-card {
+  background: #ffffff;
+  border-color: rgba(0, 56, 168, 0.16);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+[data-theme="light"] .tm-card:hover {
+  border-color: #0038a8;
+  background: #f0f6ff;
+  box-shadow: 0 8px 20px rgba(0, 56, 168, 0.12);
+}
+[data-theme="light"] .tm-card.is-selected {
+  border-color: #d97706;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+}
+
+.tm-card-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  background: rgba(253, 216, 53, 0.1);
+  border: 1px solid rgba(253, 216, 53, 0.28);
+}
+[data-theme="light"] .tm-card-icon {
+  background: rgba(0, 56, 168, 0.07);
+  border-color: rgba(0, 56, 168, 0.16);
+}
+
+.tm-card-info { flex: 1; min-width: 0; }
+.tm-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tm-card-name {
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme="light"] .tm-card-name { color: #0f172a; }
+
+.tm-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  flex-shrink: 0;
+}
+.tm-live-pill.is-selected {
+  background: rgba(253, 216, 53, 0.2);
+  color: #fdd835;
+  border-color: rgba(253, 216, 53, 0.55);
+}
+[data-theme="light"] .tm-live-pill { background: #dcfce7; color: #15803d; border-color: #86efac; }
+[data-theme="light"] .tm-live-pill.is-selected { background: #fef3c7; color: #b45309; border-color: #f59e0b; }
+
+.tm-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: tmPulse 1.8s ease-in-out infinite;
+}
+@keyframes tmPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.4; transform: scale(0.75); }
+}
+
+.tm-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 0.75rem;
+  color: rgba(196, 212, 245, 0.8);
+}
+[data-theme="light"] .tm-card-meta { color: #475569; }
+.tm-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  font-weight: 600;
+}
+[data-theme="light"] .tm-meta-chip { background: rgba(15, 23, 42, 0.05); }
+
+.tm-card-arrow {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #7fa8ff;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+.tm-card:hover .tm-card-arrow { transform: translateX(3px); color: #fdd835; }
+[data-theme="light"] .tm-card-arrow { color: #0038a8; }
+
+.tm-upcoming {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+[data-theme="light"] .tm-upcoming { border-top-color: rgba(15, 23, 42, 0.12); }
+.tm-upcoming-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #7fa8ff;
+}
+[data-theme="light"] .tm-upcoming-label { color: #0038a8; }
+.tm-upcoming-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.78rem;
+  color: rgba(203, 217, 245, 0.85);
+}
+[data-theme="light"] .tm-upcoming-row {
+  background: rgba(15, 23, 42, 0.03);
+  border-color: rgba(15, 23, 42, 0.08);
+  color: #334155;
+}
+
+.tm-empty {
+  text-align: center;
+  padding: 18px 12px 10px;
+}
+.tm-empty-icon { font-size: 2.5rem; display: block; margin-bottom: 8px; }
+.tm-empty-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 1.5px;
   text-transform: uppercase;
   color: #7fa8ff;
-  text-align: center;
   margin-bottom: 8px;
 }
-#tournamentPanel .tp-message {
-  font-size: 0.85rem;
-  line-height: 1.45;
-  text-align: center;
-  color: #c8d4ee;
+[data-theme="light"] .tm-empty-title { color: #0038a8; }
+.tm-empty-msg {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #d6e0f5;
+  margin: 0;
 }
-#tournamentPanel .tp-detail {
-  font-size: 0.75rem;
-  color: #7fa8ff;
-  text-align: center;
-  margin-top: 6px;
+[data-theme="light"] .tm-empty-msg { color: #334155; }
+.tm-empty-detail {
+  font-size: 0.78rem;
+  color: #fdd835;
   font-weight: 600;
+  margin-top: 8px;
 }
-#tournamentPanel .tp-close {
-  display: block;
-  margin: 12px auto 0;
-  background: rgba(47,116,255,0.18);
-  border: 1px solid rgba(47,116,255,0.4);
-  color: #aac0f5;
-  border-radius: 8px;
-  padding: 5px 16px;
-  font-size: 0.72rem;
-  cursor: pointer;
-  font-family: 'Space Grotesk', sans-serif;
-  letter-spacing: 0.8px;
+[data-theme="light"] .tm-empty-detail { color: #b45309; }
+
+@media (max-width: 600px) {
+  #tournamentModalBackdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  #tournamentModal {
+    max-width: 100%;
+    max-height: 82vh;
+    border-radius: 22px 22px 0 0;
+    border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transform: translateY(100%);
+  }
+  #tournamentModalBackdrop.open #tournamentModal { transform: translateY(0); }
+  .tm-handle { display: block; }
+  .tm-header { padding: 12px 18px 12px; }
 }
-#tournamentPanel .tp-close:hover { background: rgba(47,116,255,0.35); color: #fff; }
-@keyframes fadeInPanel {
-  from { opacity: 0; transform: translateY(10px) scale(0.96); }
-  to   { opacity: 1; transform: translateY(0)  scale(1); }
+@media (prefers-reduced-motion: reduce) {
+  #tournamentModalBackdrop, #tournamentModal, .tm-card, .tm-card-arrow { transition: none; }
+  .tm-live-dot { animation: none; }
 }
 
 /* 🎰 FAB SUERTE — ROJO PASIÓN OFICIAL PARLEY 3D (100% GPU COMPOSITOR) */
@@ -3848,6 +4151,14 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
     return specialCollections.filter(isSpecialCollectionActive);
   }
 
+  function isTournamentCollection(col) {
+    return Boolean(col) && col.is_tournament !== false;
+  }
+
+  function getActiveTournaments() {
+    return getActiveSpecialCollections().filter(isTournamentCollection);
+  }
+
   /* Renderiza el dropdown de Tags especiales: seleccionados al TOP con soporte para colecciones dinámicas y vigencia */
   function renderTagsDropdown(){
     const dd=$('ddTags');
@@ -4306,7 +4617,11 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
       const disp=provDisplayMap[p]||allSlots.find(s=>normalizeProviderKey(s.provider)===p||normalizeProviderKey(s.provider_display)===p)?.provider_display||PROV_NAMES[p]||p;
       chips.push(mkChip(disp,()=>{activeProviders.delete(p);syncProvUI();applyFilters()}));
     });
-    activeTags.forEach(t=>chips.push(mkChip(t,()=>{activeTags.delete(t);syncTagsUI();applyFilters()})));
+    activeTags.forEach(t=>{
+      const col = Array.isArray(specialCollections) ? specialCollections.find(c => c.id === t || c.name === t) : null;
+      const chipLabel = col ? `${col.icon ? col.icon + ' ' : ''}${col.name || t}` : t;
+      chips.push(mkChip(chipLabel,()=>{activeTags.delete(t);syncTagsUI();applyFilters()}));
+    });
     activeChips.innerHTML='';chips.forEach(c=>activeChips.appendChild(c));
     if(chips.length>=2){const ca=document.createElement('span');ca.className='chip chip--clear-all';ca.textContent='✕ Limpiar todo';ca.onclick=clearAll;activeChips.appendChild(ca)}
   }
@@ -5957,123 +6272,270 @@ body.show-fab-top .fab-top:active { transform: scale(0.94); }
   }
 
   /* ══════════════════════════════════════════════════════════════
-     🏆 ATAJO RÁPIDO A TORNEOS & ESPECIALES
+     🏆 ATAJO RÁPIDO Y MINICATÁLOGO DE TORNEOS ACTIVOS
      ══════════════════════════════════════════════════════════════ */
 
-  /* Actualiza el estado visual del FAB según la disponibilidad de colecciones.
-     Llamado desde renderTagsDropdown() cada vez que Supabase responde.
+  let _tmEscHandler = null;
+
+  function escapeTmHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function getUpcomingTournaments() {
+    const allCols = Array.isArray(specialCollections) ? specialCollections : [];
+    const now = new Date();
+    return allCols
+      .filter(col => {
+        if (!isTournamentCollection(col) || col.is_active === false || !col.start_date) return false;
+        const sDate = new Date(col.start_date);
+        return !isNaN(sDate.getTime()) && sDate > now;
+      })
+      .sort((a, b) => new Date(a.start_date) - new Date(b.start_date));
+  }
+
+  function formatTournamentEnd(endDateStr) {
+    if (!endDateStr) return '';
+    const end = new Date(endDateStr);
+    if (isNaN(end.getTime())) return '';
+    const diffMs = end.getTime() - Date.now();
+    if (diffMs <= 0) return '';
+    const hours = Math.floor(diffMs / 3600000);
+    if (hours < 24) {
+      return hours <= 1 ? '⏳ Última hora' : `⏳ Quedan ${hours}h`;
+    }
+    const days = Math.ceil(hours / 24);
+    if (days <= 7) {
+      return `⏳ Quedan ${days} ${days === 1 ? 'día' : 'días'}`;
+    }
+    const dayStr = end.toLocaleDateString('es-VE', { day: '2-digit', month: 'short' });
+    return `🏁 Hasta ${dayStr}`;
+  }
+
+  function formatTournamentStart(startDateStr) {
+    const sDate = new Date(startDateStr);
+    if (isNaN(sDate.getTime())) return '';
+    const day = sDate.toLocaleDateString('es-VE', { day: '2-digit', month: 'short' });
+    const hour = sDate.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+    return `${day} · ${hour}`;
+  }
+
+  function getTournamentSlotCount(col) {
+    if (!col || !Array.isArray(col.slot_ids) || col.slot_ids.length === 0) return 0;
+    if (Array.isArray(allSlots) && allSlots.length > 0) {
+      const idSet = new Set(col.slot_ids.map(String));
+      let count = 0;
+      for (let i = 0; i < allSlots.length; i++) {
+        const sid = String(allSlots[i].external_id || allSlots[i].id || '');
+        if (idSet.has(sid)) count++;
+      }
+      return count || col.slot_ids.length;
+    }
+    return col.slot_ids.length;
+  }
+
+  /* Actualiza el estado visual del FAB según la disponibilidad de torneos.
      Estados:
-       - Sin colecciones creadas     → FAB oculto (display:none)
-       - Colecciones pero todas OFF  → FAB atenuado (.fab-inactive), panel informativo al clic
-       - Colección activa disponible → FAB pleno, aplica filtro al clic            */
+       - Sin colecciones calificadas como torneo → FAB oculto (display:none)
+       - Torneos creados pero ninguno activo     → FAB atenuado (.fab-inactive)
+       - 1 torneo activo                         → FAB pleno (filtrado directo en 1 clic)
+       - 2+ torneos activos                      → FAB pleno (abre minicatálogo) */
   function updateFabTournamentState() {
     const fab = document.getElementById('fabTournament');
     if (!fab) return;
-    if (!hasLoadedSpecialCollectionsFromSupabase) return; // Esperar a que Supabase responda
+    if (!hasLoadedSpecialCollectionsFromSupabase) return;
 
-    const allCols    = Array.isArray(specialCollections) ? specialCollections : [];
-    const activeCols = getActiveSpecialCollections();
+    const allTournaments = (Array.isArray(specialCollections) ? specialCollections : []).filter(isTournamentCollection);
+    const activeTournaments = getActiveTournaments();
 
-    if (allCols.length === 0) {
-      // No existe ninguna colección creada: el FAB no tiene propósito, ocultarlo
+    if (allTournaments.length === 0) {
       fab.style.display = 'none';
-    } else if (activeCols.length === 0) {
-      // Hay colecciones pero todas están OFF o vencidas
+      closeTournamentModal();
+    } else if (activeTournaments.length === 0) {
       fab.style.display = '';
       fab.classList.add('fab-inactive');
       fab.title = 'No hay torneos activos en este momento';
-    } else {
-      // Hay al menos una colección activa
+      fab.setAttribute('aria-label', fab.title);
+    } else if (activeTournaments.length === 1) {
       fab.style.display = '';
       fab.classList.remove('fab-inactive');
-      fab.title = `🏆 ${activeCols[0].name || 'Torneos y Especiales'}`;
+      fab.title = `🏆 ${activeTournaments[0].name || 'Torneo activo'}`;
+      fab.setAttribute('aria-label', fab.title);
+    } else {
+      fab.style.display = '';
+      fab.classList.remove('fab-inactive');
+      fab.title = `🏆 ${activeTournaments.length} torneos activos — elige uno`;
+      fab.setAttribute('aria-label', fab.title);
     }
   }
 
-  /* Muestra el panel contextual del FAB anclado encima del botón.
-     Se auto-cierra con cualquier clic fuera del panel.             */
-  function showTournamentPanel() {
-    // Limpiar panel previo si existe
-    const existing = document.getElementById('tournamentPanel');
-    if (existing) { existing.remove(); return; } // segundo clic = cierra
-
-    const allCols  = Array.isArray(specialCollections) ? specialCollections : [];
-    const now      = new Date();
-
-    // ¿Hay una colección futura (no activa aún, pero configurada)?
-    const futureCols = allCols.filter(col => {
-      if (!col || col.is_active === false) return false;
-      if (!col.start_date) return false;
-      const sDate = new Date(col.start_date);
-      return !isNaN(sDate.getTime()) && sDate > now;
-    });
-
-    let icon, title, message, detail = '';
-
-    if (futureCols.length > 0) {
-      const next   = futureCols[0];
-      const sDate  = new Date(next.start_date);
-      const day    = sDate.toLocaleDateString('es-VE', { day: '2-digit', month: 'short' });
-      const hour   = sDate.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
-      icon    = next.icon || '⏳';
-      title   = 'PRÓXIMAMENTE';
-      message = `<strong>${next.name}</strong>`;
-      detail  = `Comienza el ${day} a las ${hour}`;
-    } else if (allCols.length > 0) {
-      icon    = '🏆';
-      title   = 'SIN TORNEOS ACTIVOS';
-      message = 'No hay torneos ni especiales\nactivos en este momento.';
-      detail  = 'Muy pronto encontraras nuevos torneos.';
-    } else {
-      icon    = '🎯';
-      title   = 'SIN TORNEOS';
-      message = 'No hay torneos\nconfigurados actualmente.';
-      detail  = '';
+  function closeTournamentModal() {
+    const backdrop = document.getElementById('tournamentModalBackdrop');
+    if (_tmEscHandler) {
+      document.removeEventListener('keydown', _tmEscHandler);
+      _tmEscHandler = null;
     }
-
-    const panel = document.createElement('div');
-    panel.id = 'tournamentPanel';
-    panel.innerHTML = `
-      <span class="tp-icon">${icon}</span>
-      <div class="tp-title">${title}</div>
-      <div class="tp-message">${message.replace(/\n/g,'<br>')}</div>
-      ${detail ? `<div class="tp-detail">${detail.replace(/\n/g,'<br>')}</div>` : ''}
-      <button class="tp-close" onclick="document.getElementById('tournamentPanel')?.remove()">CERRAR</button>
-    `;
-    document.body.appendChild(panel);
-
-    // Cerrar con clic fuera del panel
+    if (!backdrop) return;
+    backdrop.classList.remove('open');
     setTimeout(() => {
-      function outsideClick(e) {
-        const p = document.getElementById('tournamentPanel');
-        const fab = document.getElementById('fabTournament');
-        if (p && !p.contains(e.target) && e.target !== fab && !fab?.contains(e.target)) {
-          p.remove();
-          document.removeEventListener('click', outsideClick);
-        }
-      }
-      document.addEventListener('click', outsideClick);
-    }, 50);
+      if (backdrop.parentNode) backdrop.remove();
+    }, 220);
   }
 
-  /* Punto de entrada del FAB: decide si filtrar o mostrar panel según estado */
-  function quickTournamentFilter() {
-    const activeCols = getActiveSpecialCollections();
+  /* Aplica el torneo elegido en el catálogo principal con URL sincronizada (?tags=<id>) */
+  function applyTournamentSelection(col) {
+    if (!col) return;
+    const targetTag = col.id || col.name;
+    closeTournamentModal();
+    activeTags.clear();
+    activeTags.add(targetTag);
+    syncTagsUI();
+    applyFilters();
+    setTimeout(() => {
+      const el = document.querySelector('.filter-bar-sticky-wrapper') || document.getElementById('slotsGrid');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
 
-    if (activeCols.length > 0) {
-      // ── CASO ACTIVO: aplicar la colección #1 como filtro ────────────────
-      const targetTag = activeCols[0].id || activeCols[0].name;
-      activeTags.clear();
-      activeTags.add(targetTag);
-      syncTagsUI();
-      applyFilters();
-      setTimeout(() => {
-        const el = document.getElementById('filterBarStickyWrapper') || document.getElementById('slotsGrid');
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 60);
+  /* Abre el modal unificado: minicatálogo si hay 2+ torneos, o estado informativo si hay 0 */
+  function openTournamentModal(activeTournaments) {
+    const existing = document.getElementById('tournamentModalBackdrop');
+    if (existing) {
+      closeTournamentModal();
+      return;
+    }
+
+    const upcoming = getUpcomingTournaments();
+    const hasActive = Array.isArray(activeTournaments) && activeTournaments.length > 0;
+    let bodyHtml = '';
+
+    if (hasActive) {
+      bodyHtml = activeTournaments.map((col, idx) => {
+        const isSelected = activeTags.has(col.id) || activeTags.has(col.name);
+        const slotCount = getTournamentSlotCount(col);
+        const endLabel = formatTournamentEnd(col.end_date);
+        const iconHtml = escapeTmHtml(col.icon || '🏆');
+        const nameHtml = escapeTmHtml(col.name || col.id);
+
+        return `
+          <button type="button" class="tm-card${isSelected ? ' is-selected' : ''}" data-tm-idx="${idx}">
+            <span class="tm-card-icon" aria-hidden="true">${iconHtml}</span>
+            <span class="tm-card-info">
+              <span class="tm-card-top">
+                <span class="tm-card-name">${nameHtml}</span>
+                <span class="tm-live-pill${isSelected ? ' is-selected' : ''}">
+                  <span class="tm-live-dot" aria-hidden="true"></span>
+                  ${isSelected ? 'ACTIVO' : 'EN VIVO'}
+                </span>
+              </span>
+              <span class="tm-card-meta">
+                ${slotCount > 0 ? `<span class="tm-meta-chip">🎰 ${slotCount} ${slotCount === 1 ? 'slot' : 'slots'}</span>` : ''}
+                ${endLabel ? `<span class="tm-meta-chip">${escapeTmHtml(endLabel)}</span>` : ''}
+              </span>
+            </span>
+            <span class="tm-card-arrow" aria-hidden="true">→</span>
+          </button>
+        `;
+      }).join('');
+
+      if (upcoming.length > 0) {
+        bodyHtml += `
+          <div class="tm-upcoming">
+            <div class="tm-upcoming-label">⏳ Próximamente</div>
+            ${upcoming.slice(0, 3).map(col => `
+              <div class="tm-upcoming-row">
+                <span>${escapeTmHtml(col.icon || '🏆')} <strong>${escapeTmHtml(col.name || col.id)}</strong></span>
+                <span>${escapeTmHtml(formatTournamentStart(col.start_date))}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    } else if (upcoming.length > 0) {
+      const next = upcoming[0];
+      bodyHtml = `
+        <div class="tm-empty">
+          <span class="tm-empty-icon">${escapeTmHtml(next.icon || '⏳')}</span>
+          <div class="tm-empty-title">PRÓXIMAMENTE</div>
+          <p class="tm-empty-msg"><strong>${escapeTmHtml(next.name || next.id)}</strong></p>
+          <div class="tm-empty-detail">Comienza el ${escapeTmHtml(formatTournamentStart(next.start_date))}</div>
+        </div>
+      `;
     } else {
-      // ── CASO INACTIVO / FUTURO / VACÍO: mostrar panel contextual ────────
-      showTournamentPanel();
+      bodyHtml = `
+        <div class="tm-empty">
+          <span class="tm-empty-icon">🏆</span>
+          <div class="tm-empty-title">SIN TORNEOS ACTIVOS</div>
+          <p class="tm-empty-msg">No hay torneos activos en este momento.</p>
+          <div class="tm-empty-detail">Muy pronto encontrarás nuevos torneos disponibles.</div>
+        </div>
+      `;
+    }
+
+    const subtitle = hasActive
+      ? `${activeTournaments.length} torneos disponibles · Elige uno para ver sus slots`
+      : 'Torneos oficiales de Parley Slots';
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'tournamentModalBackdrop';
+    backdrop.innerHTML = `
+      <div id="tournamentModal" role="dialog" aria-modal="true" aria-labelledby="tmModalTitle">
+        <div class="tm-handle" aria-hidden="true"></div>
+        <div class="tm-header">
+          <div class="tm-heading-wrap">
+            <div class="tm-header-badge" aria-hidden="true">🏆</div>
+            <div>
+              <h3 class="tm-title" id="tmModalTitle">Torneos Activos</h3>
+              <p class="tm-subtitle">${escapeTmHtml(subtitle)}</p>
+            </div>
+          </div>
+          <button type="button" class="tm-close-btn" id="tmCloseBtn" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="tm-body">${bodyHtml}</div>
+      </div>
+    `;
+
+    backdrop.addEventListener('click', e => {
+      if (e.target === backdrop) closeTournamentModal();
+    });
+    backdrop.querySelector('#tmCloseBtn')?.addEventListener('click', closeTournamentModal);
+
+    if (hasActive) {
+      backdrop.querySelectorAll('.tm-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-tm-idx'));
+          const chosen = activeTournaments[idx];
+          if (chosen) applyTournamentSelection(chosen);
+        });
+      });
+    }
+
+    document.body.appendChild(backdrop);
+    requestAnimationFrame(() => backdrop.classList.add('open'));
+
+    _tmEscHandler = e => {
+      if (e.key === 'Escape') closeTournamentModal();
+    };
+    document.addEventListener('keydown', _tmEscHandler);
+  }
+
+  /* Punto de entrada del FAB 🏆 TORNEOS:
+       - 1 torneo activo   → filtra directo en un clic (?tags=<id>)
+       - 2+ torneos activos → abre el minicatálogo para elegir
+       - 0 torneos activos  → muestra estado informativo / próximo torneo */
+  function quickTournamentFilter() {
+    if (document.getElementById('tournamentModalBackdrop')) {
+      closeTournamentModal();
+      return;
+    }
+
+    const activeTournaments = getActiveTournaments();
+
+    if (activeTournaments.length === 1) {
+      applyTournamentSelection(activeTournaments[0]);
+    } else {
+      openTournamentModal(activeTournaments);
     }
   }
 

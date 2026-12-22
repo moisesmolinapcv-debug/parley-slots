@@ -2434,9 +2434,12 @@
         return;
       }
 
+      const firstTournamentId = (cachedSpecials.find(c => c && c.is_tournament !== false) || {}).id;
+
       container.innerHTML = cachedSpecials.map((col, idx) => {
         const slotCount = Array.isArray(col.slot_ids) ? col.slot_ids.length : 0;
-        const isFirst = idx === 0;
+        const isTournament = col.is_tournament !== false;
+        const isFirst = isTournament && col.id === firstTournamentId;
         const isActive = col.is_active !== false;
         const status = getSpecialStatus(col);
         const hasStart = Boolean(col.start_date);
@@ -2451,12 +2454,15 @@
             <div>
               ${isFirst ? `
                 <div style="background:linear-gradient(90deg, #fdd835, #ffb300); color:#000; font-weight:800; font-size:11px; padding:4px 10px; border-radius:6px; margin-bottom:14px; display:inline-flex; align-items:center; gap:6px; letter-spacing:0.5px;">
-                  👑 #1 PRINCIPAL · ANCLADO AL BOTÓN RÁPIDO 🏆 TORNEOS
+                  👑 #1 TORNEO PRINCIPAL · BOTÓN 🏆 TORNEOS
                 </div>
               ` : `
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
                   <span style="color:var(--text-muted); font-size:12px; font-weight:700; background:#21262d; padding:2px 8px; border-radius:6px;">
                     Posición #${idx + 1}
+                  </span>
+                  <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; ${isTournament ? 'background:rgba(47,116,255,0.16); color:#7fa8ff; border:1px solid rgba(47,116,255,0.4);' : 'background:rgba(139,148,158,0.12); color:#8b949e; border:1px solid #30363d;'}">
+                    ${isTournament ? '🏆 Torneo' : '✨ Solo Especiales'}
                   </span>
                 </div>
               `}
@@ -2469,6 +2475,12 @@
                   <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; background:#090c10; padding:4px 10px; border-radius:20px; border:1px solid #30363d;" title="Encender o Apagar en el portal público">
                     <span style="font-size:11px; font-weight:700; color:${isActive ? '#3fb950' : 'var(--text-muted)'};">${isActive ? 'ON' : 'OFF'}</span>
                     <input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleSpecialActive('${col.id}')" style="cursor:pointer; accent-color:#3fb950; transform:scale(1.15);">
+                  </label>
+
+                  <!-- Switch Toggle Torneo vs Solo Especial -->
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; background:#090c10; padding:3px 9px; border-radius:20px; border:1px solid ${isTournament ? 'rgba(47,116,255,0.5)' : '#30363d'};" title="Incluir en el botón rápido 🏆 TORNEOS del portal">
+                    <span style="font-size:10px; font-weight:700; color:${isTournament ? '#7fa8ff' : 'var(--text-muted)'};">🏆 Torneo</span>
+                    <input type="checkbox" ${isTournament ? 'checked' : ''} onchange="toggleSpecialTournament('${col.id}')" style="cursor:pointer; accent-color:#2f74ff; transform:scale(1.05);">
                   </label>
                   
                   <span style="background:${status.bg}; color:${status.color}; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; border:1px solid ${status.color};">
@@ -2505,7 +2517,7 @@
               </div>
 
               <div style="display:flex; gap:6px;">
-                <button class="btn" style="flex:1; font-size:12px; padding:6px 10px; background:#161b22; color:${isFirst ? '#484f58' : '#fff'}; border:1px solid #30363d;" onclick="moveSpecial(${idx}, -1)" ${isFirst ? 'disabled' : ''} title="Subir prioridad">
+                <button class="btn" style="flex:1; font-size:12px; padding:6px 10px; background:#161b22; color:${idx === 0 ? '#484f58' : '#fff'}; border:1px solid #30363d;" onclick="moveSpecial(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Subir prioridad">
                   ⬆️ Subir
                 </button>
                 <button class="btn" style="flex:1; font-size:12px; padding:6px 10px; background:#161b22; color:${idx === cachedSpecials.length - 1 ? '#484f58' : '#fff'}; border:1px solid #30363d;" onclick="moveSpecial(${idx}, 1)" ${idx === cachedSpecials.length - 1 ? 'disabled' : ''} title="Bajar prioridad">
@@ -2578,12 +2590,20 @@
                 </div>
               </div>
 
-              <div style="background:#090c10; border:1px solid #21262d; border-radius:10px; padding:14px;">
+              <div style="background:#090c10; border:1px solid #21262d; border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:12px;">
                 <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
                   <input type="checkbox" id="specFormActive" ${(col && col.is_active === false) ? '' : 'checked'} style="accent-color:#3fb950; transform:scale(1.2);">
                   <div>
                     <span style="font-size:13px; font-weight:700; color:#fff;">Colección Activa</span>
                     <p style="font-size:11px; color:var(--text-muted); margin:0;">Si está desactivada, no se mostrará en el portal público aunque esté dentro del rango de fechas.</p>
+                  </div>
+                </label>
+
+                <label style="display:flex; align-items:center; gap:10px; cursor:pointer; padding-top:10px; border-top:1px solid #21262d;">
+                  <input type="checkbox" id="specFormTournament" ${(col && col.is_tournament === false) ? '' : 'checked'} style="accent-color:#2f74ff; transform:scale(1.2);">
+                  <div>
+                    <span style="font-size:13px; font-weight:700; color:#7fa8ff;">🏆 Calificar como Torneo</span>
+                    <p style="font-size:11px; color:var(--text-muted); margin:0;">Si está activado, aparecerá en el botón rápido 🏆 TORNEOS. Si se desactiva, solo aparecerá en el filtro Especiales.</p>
                   </div>
                 </label>
               </div>
@@ -2626,6 +2646,7 @@
       const name = document.getElementById('specFormName').value.trim();
       const icon = document.getElementById('specFormIcon').value.trim() || '🏆';
       const isActive = document.getElementById('specFormActive').checked;
+      const isTournament = document.getElementById('specFormTournament').checked;
       const startDate = document.getElementById('specFormStartDate').value;
       const endDate = document.getElementById('specFormEndDate').value;
 
@@ -2641,6 +2662,7 @@
           col.name = name;
           col.icon = icon;
           col.is_active = isActive;
+          col.is_tournament = isTournament;
           col.start_date = startDate || "";
           col.end_date = endDate || "";
         }
@@ -2660,6 +2682,7 @@
           name: name,
           icon: icon,
           is_active: isActive,
+          is_tournament: isTournament,
           start_date: startDate || "",
           end_date: endDate || "",
           slot_ids: []
@@ -2676,6 +2699,13 @@
       const col = cachedSpecials.find(s => s.id === colId);
       if (!col) return;
       col.is_active = col.is_active === false ? true : false;
+      await saveSpecialsToDb();
+    }
+
+    async function toggleSpecialTournament(colId) {
+      const col = cachedSpecials.find(s => s.id === colId);
+      if (!col) return;
+      col.is_tournament = col.is_tournament === false ? true : false;
       await saveSpecialsToDb();
     }
 
@@ -3211,6 +3241,7 @@
         name: cleanName,
         icon: icon,
         is_active: true,
+        is_tournament: false,
         start_date: '',
         end_date: '',
         slot_ids: matchInfo.allIds
