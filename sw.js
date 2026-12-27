@@ -1,4 +1,4 @@
-const CACHE_NAME = 'parley-slots-v20-prod';
+const CACHE_NAME = 'parley-slots-v21-prod';
 // Solo lo imprescindible para abrir la página sin conexión.
 // (Banners y catálogo llegan desde Supabase; no se precargan aquí.)
 const ASSETS_TO_CACHE = [
@@ -40,7 +40,17 @@ self.addEventListener('fetch', (event) => {
 
   const url = event.request.url;
 
-  // ⚡ 0. CATÁLOGO EN SUPABASE STORAGE -> sin intervención del SW.
+  // ⚡ 0. ADMIN, AUTH Y CDNs -> sin intervención del SW
+  if (
+    url.includes('/admin/') ||
+    url.includes('/auth/v1/') ||
+    url.includes('cdn.jsdelivr.net') ||
+    url.includes('unpkg.com')
+  ) {
+    return;
+  }
+
+  // ⚡ 0b. CATÁLOGO EN SUPABASE STORAGE -> sin intervención del SW.
   //    manifest.json debe llegar siempre fresco y los slots-<hash>.json.gz son
   //    inmutables (los guarda la caché HTTP del navegador).
   if (url.includes('/storage/v1/object/public/catalog/')) {

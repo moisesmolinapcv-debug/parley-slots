@@ -1093,12 +1093,46 @@
     const SUPABASE_URL = "https://zofknbvkoxwoqtrcwpas.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_EilryQ89HDbmfGDWmlKQ1A_Ch-aSEQC";
 
-    // Inicializar cliente Supabase JS (evita bloqueos de navigator.locks en el login)
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        lock: async (name, acquireTimeout, fn) => await fn()
+    // Inicializar cliente Supabase JS de forma segura (con fallback de CDN y sin navigator.locks)
+    var supabaseClient = null;
+
+    function loadScriptWithTimeout(src, timeoutMs = 10000) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        const timer = setTimeout(() => {
+          s.remove();
+          reject(new Error('Tiempo agotado cargando ' + src));
+        }, timeoutMs);
+        s.onload = () => { clearTimeout(timer); resolve(); };
+        s.onerror = () => { clearTimeout(timer); reject(new Error('No se pudo cargar ' + src)); };
+        document.head.appendChild(s);
+      });
+    }
+
+    async function getSupabaseClient() {
+      if (supabaseClient) return supabaseClient;
+
+      if (typeof window.supabase === 'undefined' || !window.supabase?.createClient) {
+        await loadScriptWithTimeout('https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js', 10000);
       }
-    });
+
+      if (typeof window.supabase === 'undefined' || !window.supabase?.createClient) {
+        throw new Error('No se pudo cargar la librería de Supabase. Revisa tu conexión o desactiva bloqueadores de scripts.');
+      }
+
+      try {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: {
+            lock: async (name, acquireTimeout, fn) => await fn()
+          }
+        });
+      } catch (e) {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+      return supabaseClient;
+    }
 
     // Estado global de paginación de slots
     let currentSlotsPage = 1;
@@ -1108,7 +1142,8 @@
     // Verificar sesión al cargar
     window.addEventListener('DOMContentLoaded', async () => {
       try {
-        const sessionPromise = supabaseClient.auth.getSession();
+        const client = await getSupabaseClient();
+        const sessionPromise = client.auth.getSession();
         const timeoutPromise = new Promise((_, reject) =>
           setTimeout(() => reject(new Error('Tiempo de espera agotado al verificar sesión')), 10000)
         );
@@ -1137,7 +1172,8 @@
       btn.innerText = 'Verificando...';
 
       try {
-        const loginPromise = supabaseClient.auth.signInWithPassword({ email, password });
+        const client = await getSupabaseClient();
+        const loginPromise = client.auth.signInWithPassword({ email, password });
         const timeoutPromise = new Promise((_, reject) =>
           setTimeout(() => reject(new Error('La conexión con Supabase tardó demasiado. Verifica tu internet o intenta de nuevo.')), 15000)
         );
