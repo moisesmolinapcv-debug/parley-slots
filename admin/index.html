@@ -1093,8 +1093,12 @@
     const SUPABASE_URL = "https://zofknbvkoxwoqtrcwpas.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_EilryQ89HDbmfGDWmlKQ1A_Ch-aSEQC";
 
-    // Inicializar cliente Supabase JS
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // Inicializar cliente Supabase JS (evita bloqueos de navigator.locks en el login)
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        lock: async (name, acquireTimeout, fn) => await fn()
+      }
+    });
 
     // Estado global de paginación de slots
     let currentSlotsPage = 1;
@@ -1103,10 +1107,19 @@
 
     // Verificar sesión al cargar
     window.addEventListener('DOMContentLoaded', async () => {
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session) {
-        showMainApp(session.user);
-      } else {
+      try {
+        const sessionPromise = supabaseClient.auth.getSession();
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Tiempo de espera agotado al verificar sesión')), 10000)
+        );
+        const { data: { session } } = await Promise.race([sessionPromise, timeoutPromise]);
+        if (session) {
+          showMainApp(session.user);
+        } else {
+          document.getElementById('loginView').style.display = 'flex';
+        }
+      } catch (err) {
+        console.warn('Error verificando sesión inicial:', err);
         document.getElementById('loginView').style.display = 'flex';
       }
     });
@@ -1114,22 +1127,39 @@
     // Login Handler
     async function handleLogin(e) {
       e.preventDefault();
-      const email = document.getElementById('loginEmail').value;
+      const email = document.getElementById('loginEmail').value.trim();
       const password = document.getElementById('loginPassword').value;
       const errDiv = document.getElementById('loginError');
       const btn = document.getElementById('loginBtn');
 
       errDiv.style.display = 'none';
+      btn.disabled = true;
       btn.innerText = 'Verificando...';
 
-      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      try {
+        const loginPromise = supabaseClient.auth.signInWithPassword({ email, password });
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('La conexión con Supabase tardó demasiado. Verifica tu internet o intenta de nuevo.')), 15000)
+        );
 
-      if (error) {
-        errDiv.innerText = error.message;
+        const { data, error } = await Promise.race([loginPromise, timeoutPromise]);
+
+        if (error) {
+          errDiv.innerText = error.message;
+          errDiv.style.display = 'block';
+        } else if (!data || !data.user) {
+          errDiv.innerText = 'No se recibió una sesión válida desde Supabase.';
+          errDiv.style.display = 'block';
+        } else {
+          showMainApp(data.user);
+          return;
+        }
+      } catch (err) {
+        errDiv.innerText = err?.message || 'Error inesperado al iniciar sesión.';
         errDiv.style.display = 'block';
+      } finally {
+        btn.disabled = false;
         btn.innerText = 'Iniciar Sesión';
-      } else {
-        showMainApp(data.user);
       }
     }
 
