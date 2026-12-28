@@ -29,6 +29,7 @@ SUPABASE_URL = os.environ.get('SUPABASE_URL', '')
 SUPABASE_SERVICE_KEY = os.environ.get('SUPABASE_SERVICE_KEY', '')
 TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '')
 TELEGRAM_CHAT_ID = os.environ.get('TELEGRAM_CHAT_ID', '')
+PARLEY_API_SECRET = os.environ.get('PARLEY_API_SECRET', '').strip()
 
 # --- CONSTANTS ---
 PARLEY_ENDPOINT = "https://parley.la/api/slots/general/data-slots"
@@ -291,14 +292,15 @@ def fetch_api_slots():
 
         for attempt in range(MAX_RETRIES):
             try:
-                req = urllib.request.Request(
-                    url,
-                    headers={
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-                        "Accept": "application/json",
-                        "Accept-Language": "es-ES,es;q=0.9"
-                    }
-                )
+                headers = {
+                    "User-Agent": "ParleySlots-Bibliotecario/2.0",
+                    "Accept": "application/json",
+                    "Accept-Language": "es-ES,es;q=0.9"
+                }
+                if PARLEY_API_SECRET:
+                    headers["X-Parley-Sync-Token"] = PARLEY_API_SECRET
+
+                req = urllib.request.Request(url, headers=headers)
                 with urllib.request.urlopen(req, timeout=45) as resp:
                     raw_text = resp.read().decode("utf-8").strip()
 
